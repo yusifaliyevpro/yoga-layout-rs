@@ -48,5 +48,6 @@ YOGA_LAYOUT_CASES=target/random.jsonl cargo test --profile compare --test compar
 
 ## Releases
 
-Raise `version` in `Cargo.toml` and push to `main`. `publish.yml` runs CI, publishes to crates.io, and creates
-the tag and the GitHub release. There is no changelog file.
+Raise `version` in `Cargo.toml` and open a pull request. When it is merged, `publish.yml` runs CI, publishes
+to crates.io, and creates the tag and the GitHub release. The notes are generated from the pull requests, so
+give them titles that read well there. There is no changelog file.

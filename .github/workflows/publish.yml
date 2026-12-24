@@ -1,6 +1,7 @@
 name: Publish
 
 # Publishes to crates.io when the version in Cargo.toml has no tag yet, after everything in CI passed.
+# crates.io trusts this workflow (Settings > Trusted Publishing of each crate), so there is no token to keep.
 on:
   push:
     branches: [main]
@@ -28,21 +29,12 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          HAS_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
-          IS_PRIVATE: ${{ github.event.repository.private }}
         run: |
-          crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].name')
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           publish=true
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --silent 2>/dev/null; then
             echo "v$version is published already."
-            publish=false
-          elif [ "$IS_PRIVATE" = true ]; then
-            echo "::notice::Not publishing v$version while the repository is private."
-            publish=false
-          elif [ "$HAS_TOKEN" = false ] && ! curl -sf -o /dev/null -A "$GITHUB_REPOSITORY" "https://crates.io/api/v1/crates/$crate"; then
-            echo "::notice::The first version of $crate needs a CARGO_REGISTRY_TOKEN secret. Later ones can use trusted publishing."
             publish=false
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
@@ -63,7 +55,6 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      HAS_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -73,13 +64,12 @@ jobs:
 
       - name: Get a short-lived token from crates.io
         id: auth
-        if: env.HAS_TOKEN == 'false'
         uses: rust-lang/crates-io-auth-action@v1
 
       - name: Publish to crates.io
         run: cargo publish --locked
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
       - name: Create the tag and the GitHub release
         run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
