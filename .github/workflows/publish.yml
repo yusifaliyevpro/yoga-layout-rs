@@ -21,8 +21,11 @@ jobs:
       version: ${{ steps.check.outputs.version }}
       publish: ${{ steps.check.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
-      - id: check
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check whether this version is new
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
@@ -62,15 +65,22 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       HAS_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
       - name: Get a short-lived token from crates.io
         id: auth
         if: env.HAS_TOKEN == 'false'
         uses: rust-lang/crates-io-auth-action@v1
-      - run: cargo publish --locked
+
+      - name: Publish to crates.io
+        run: cargo publish --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
+
       - name: Create the tag and the GitHub release
         run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
         env:
