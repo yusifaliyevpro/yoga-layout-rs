@@ -1,7 +1,7 @@
 // Draws the logo and the charts again. Run it after `node bench/run.mjs`.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { barChart, pixels, save, saveThemes, social, svg } from "./draw.mjs";
+import { panels, pixels, save, saveThemes, social, svg } from "./draw.mjs";
 
 const dir = import.meta.dirname;
 
@@ -25,24 +25,23 @@ const color = (character, _, y) => (character === "W" ? "#0d1117" : colors[y]);
 save(join(dir, "icon.svg"), svg(512, 512, "yoga-layout-rs", `<rect width="512" height="512" rx="104" fill="#0d1117"/>\n${pixels(crab, 25, 43.5, 106, color)}`));
 
 const { cases } = JSON.parse(readFileSync(join(dir, "../bench/results.json"), "utf8"));
-const label = (time) => (time < 1000 ? `${Number(time.toPrecision(3))} µs` : `${Number((time / 1000).toPrecision(3))} ms`);
-const group = (name, title) => {
+const label = (time) => (time < 1000 ? `${Math.round(time)} µs` : `${(time / 1000).toFixed(1)} ms`);
+const panel = (name, title) => {
   const { microseconds } = cases.find((one) => one.name === name);
-  const bars = Object.entries(microseconds)
-    .sort(([, a], [, b]) => b - a)
-    .map(([engine, value]) => ({ name: engine, value, label: label(value), isOurs: engine === "yoga-layout-rs" }));
-  return { title, note: `${(microseconds["Yoga (C++)"] / microseconds["yoga-layout-rs"]).toFixed(1)}× as fast as Yoga in C++`, bars };
+  const bars = [
+    ["yoga-layout-rs", "yoga-layout-rs"],
+    ["taffy", "taffy"],
+    ["Yoga (C++)", "Yoga, C++"],
+    ["yoga-layout (npm)", "Yoga, npm"],
+  ].map(([key, shown]) => ({ name: shown, value: microseconds[key], label: label(microseconds[key]), isOurs: key === "yoga-layout-rs" }));
+  return { title, result: `${(microseconds["Yoga (C++)"] / microseconds["yoga-layout-rs"]).toFixed(1)}×`, word: "vs. C++", bars };
 };
 saveThemes(dir, "speed", (theme) =>
-  barChart(theme, {
-    title: "Calculating a layout",
-    subtitle: "Cases from Yoga's own benchmark, including creating the nodes",
-    groups: [
-      group("Nested flex", "110 nodes that share the space"),
-      group("Huge nested layout", "11,110 nodes, five levels deep"),
-      group("Change one node of the huge layout", "Changing one of them, and calculating again"),
-    ],
-    caption: "Yoga 3.2.1 with link-time optimization, taffy 0.17. Windows 11, i7-12700H. Shorter is better.",
+  panels(theme, {
+    accent: "#0fbf86",
+    glow: [colors[0], colors[11]],
+    panels: [panel("Nested flex", "Layout of 110 nodes"), panel("Huge nested layout", "Layout of 11,110 nodes"), panel("Change one node of the huge layout", "Change one node")],
+    caption: "Cases from Yoga's own benchmark. Windows 11, i7-12700H.",
   }),
 );
 const lines = ["Yoga in pure Rust. The layout", "engine of React Native and Ink,", "with exactly the same results."];
