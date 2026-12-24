@@ -1,48 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="526" viewBox="0 0 760 526" role="img" aria-label="Calculating a layout. 110 nodes that share the space: yoga-layout (npm) 732 µs, Yoga (C++) 254 µs, taffy 94 µs, yoga-layout-rs 44.5 µs. 11,110 nodes, five levels deep: yoga-layout (npm) 47.7 ms, taffy 14.5 ms, Yoga (C++) 12.7 ms, yoga-layout-rs 6.98 ms. Changing one of them, and calculating again: yoga-layout (npm) 1.31 ms, Yoga (C++) 895 µs, taffy 606 µs, yoga-layout-rs 282 µs">
-<rect x=".5" y=".5" width="759" height="525" rx="10" fill="#ffffff" stroke="#d0d7de"/>
-<text x="24" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#1f2328" text-anchor="start">Calculating a layout</text>
-<text x="24" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Cases from Yoga's own benchmark, including creating the nodes</text>
-<text x="24" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">110 nodes that share the space</text>
-<text x="736" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0521f" text-anchor="end">5.7× as fast as Yoga in C++</text>
-<text x="24" y="121.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">yoga-layout (npm)</text>
-<path fill="#8b8f97" d="M174 110h484a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-484z"/>
-<text x="670" y="121.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">732 µs</text>
-<text x="24" y="147.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Yoga (C++)</text>
-<path fill="#8b8f97" d="M174 136h165.33a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-165.33z"/>
-<text x="351.33" y="147.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">254 µs</text>
-<text x="24" y="173.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">taffy</text>
-<path fill="#8b8f97" d="M174 162h58.67a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-58.67z"/>
-<text x="244.67" y="173.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">94 µs</text>
-<text x="24" y="199.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
-<path fill="#e0521f" d="M174 188h25.67a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-25.67z"/>
-<text x="211.67" y="199.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">44.5 µs</text>
-<text x="24" y="230" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">11,110 nodes, five levels deep</text>
-<text x="736" y="230" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0521f" text-anchor="end">1.8× as fast as Yoga in C++</text>
-<text x="24" y="257.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">yoga-layout (npm)</text>
-<path fill="#8b8f97" d="M174 246h484a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-484z"/>
-<text x="670" y="257.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">47.7 ms</text>
-<text x="24" y="283.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">taffy</text>
-<path fill="#8b8f97" d="M174 272h144.34a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-144.34z"/>
-<text x="330.34" y="283.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">14.5 ms</text>
-<text x="24" y="309.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Yoga (C++)</text>
-<path fill="#8b8f97" d="M174 298h125.93a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-125.93z"/>
-<text x="311.93" y="309.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">12.7 ms</text>
-<text x="24" y="335.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
-<path fill="#e0521f" d="M174 324h67.41a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-67.41z"/>
-<text x="253.41" y="335.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">6.98 ms</text>
-<text x="24" y="366" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">Changing one of them, and calculating again</text>
-<text x="736" y="366" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0521f" text-anchor="end">3.2× as fast as Yoga in C++</text>
-<text x="24" y="393.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">yoga-layout (npm)</text>
-<path fill="#8b8f97" d="M174 382h484a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-484z"/>
-<text x="670" y="393.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">1.31 ms</text>
-<text x="24" y="419.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">Yoga (C++)</text>
-<path fill="#8b8f97" d="M174 408h329.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-329.4z"/>
-<text x="515.4" y="419.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">895 µs</text>
-<text x="24" y="445.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">taffy</text>
-<path fill="#8b8f97" d="M174 434h221.75a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-221.75z"/>
-<text x="407.75" y="445.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">606 µs</text>
-<text x="24" y="471.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
-<path fill="#e0521f" d="M174 460h101.05a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-101.05z"/>
-<text x="287.05" y="471.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1f2328" text-anchor="start">282 µs</text>
-<text x="24" y="506" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636e" text-anchor="start">Yoga 3.2.1 with link-time optimization, taffy 0.17. Windows 11, i7-12700H. Shorter is better.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="366" viewBox="0 0 840 366" role="img" aria-label="Layout of 110 nodes: 5.7× vs. C++ (yoga-layout-rs 45 µs, taffy 94 µs, Yoga, C++ 254 µs, Yoga, npm 732 µs). Layout of 11,110 nodes: 1.8× vs. C++ (yoga-layout-rs 7.0 ms, taffy 14.5 ms, Yoga, C++ 12.7 ms, Yoga, npm 47.7 ms). Change one node: 3.2× vs. C++ (yoga-layout-rs 282 µs, taffy 606 µs, Yoga, C++ 895 µs, Yoga, npm 1.3 ms)">
+<defs>
+<radialGradient id="g0" cx="0%" cy="0%" r="75%"><stop offset="0" stop-color="#7c5cff" stop-opacity="0.1"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+<radialGradient id="g1" cx="100%" cy="0%" r="75%"><stop offset="0" stop-color="#12e588" stop-opacity="0.1"/><stop offset="1" stop-color="#12e588" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x=".5" y=".5" width="839" height="365" rx="14" fill="#ffffff" stroke="#d8dee4"/>
+<rect x=".5" y=".5" width="839" height="365" rx="14" fill="url(#g0)"/>
+<rect x=".5" y=".5" width="839" height="365" rx="14" fill="url(#g1)"/>
+<text x="32" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#1f2328" text-anchor="start">Layout of 110 nodes</text>
+<text x="32" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-weight="800" font-size="42" letter-spacing="-1" fill="#0fbf86">5.7×<tspan font-size="18" font-weight="600" letter-spacing="0" dx="8">vs. C++</tspan></text>
+<text x="32" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
+<text x="253.33" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="end">45 µs</text>
+<rect x="32" y="139" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="32" y="139" width="13.46" height="12" rx="6" fill="#0fbf86"/>
+<text x="32" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">taffy</text>
+<text x="253.33" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">94 µs</text>
+<rect x="32" y="187" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="32" y="187" width="28.42" height="12" rx="6" fill="#aeb6bf"/>
+<text x="32" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, C++</text>
+<text x="253.33" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">254 µs</text>
+<rect x="32" y="235" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="32" y="235" width="76.8" height="12" rx="6" fill="#aeb6bf"/>
+<text x="32" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, npm</text>
+<text x="253.33" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">732 µs</text>
+<rect x="32" y="283" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="32" y="283" width="221.33" height="12" rx="6" fill="#aeb6bf"/>
+<path d="M281.33 30V314" stroke="#e4e8ec" stroke-width="1.5"/>
+<text x="309.33" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#1f2328" text-anchor="start">Layout of 11,110 nodes</text>
+<text x="309.33" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-weight="800" font-size="42" letter-spacing="-1" fill="#0fbf86">1.8×<tspan font-size="18" font-weight="600" letter-spacing="0" dx="8">vs. C++</tspan></text>
+<text x="309.33" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
+<text x="530.67" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="end">7.0 ms</text>
+<rect x="309.33" y="139" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="309.33" y="139" width="32.39" height="12" rx="6" fill="#0fbf86"/>
+<text x="309.33" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">taffy</text>
+<text x="530.67" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">14.5 ms</text>
+<rect x="309.33" y="187" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="309.33" y="187" width="67.28" height="12" rx="6" fill="#aeb6bf"/>
+<text x="309.33" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, C++</text>
+<text x="530.67" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">12.7 ms</text>
+<rect x="309.33" y="235" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="309.33" y="235" width="58.93" height="12" rx="6" fill="#aeb6bf"/>
+<text x="309.33" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, npm</text>
+<text x="530.67" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">47.7 ms</text>
+<rect x="309.33" y="283" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="309.33" y="283" width="221.33" height="12" rx="6" fill="#aeb6bf"/>
+<path d="M558.67 30V314" stroke="#e4e8ec" stroke-width="1.5"/>
+<text x="586.67" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#1f2328" text-anchor="start">Change one node</text>
+<text x="586.67" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-weight="800" font-size="42" letter-spacing="-1" fill="#0fbf86">3.2×<tspan font-size="18" font-weight="600" letter-spacing="0" dx="8">vs. C++</tspan></text>
+<text x="586.67" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="start">yoga-layout-rs</text>
+<text x="808" y="130" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#1f2328" text-anchor="end">282 µs</text>
+<rect x="586.67" y="139" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="586.67" y="139" width="47.65" height="12" rx="6" fill="#0fbf86"/>
+<text x="586.67" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">taffy</text>
+<text x="808" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">606 µs</text>
+<rect x="586.67" y="187" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="586.67" y="187" width="102.39" height="12" rx="6" fill="#aeb6bf"/>
+<text x="586.67" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, C++</text>
+<text x="808" y="226" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">895 µs</text>
+<rect x="586.67" y="235" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="586.67" y="235" width="151.22" height="12" rx="6" fill="#aeb6bf"/>
+<text x="586.67" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="start">Yoga, npm</text>
+<text x="808" y="274" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="500" fill="#57606a" text-anchor="end">1.3 ms</text>
+<rect x="586.67" y="283" width="221.33" height="12" rx="6" fill="#eef1f4"/>
+<rect x="586.67" y="283" width="221.33" height="12" rx="6" fill="#aeb6bf"/>
+<text x="32" y="342" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Cases from Yoga's own benchmark. Windows 11, i7-12700H.</text>
 </svg>
