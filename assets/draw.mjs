@@ -49,9 +49,9 @@ export const barChart = (theme, { title, subtitle, caption, groups, width = 760,
   parts.push(text(pad, y, title, { size: 16, weight: 600, fill: theme.text }));
   if (subtitle) parts.push(text(pad, (y += 20), subtitle, { fill: theme.soft }));
   y += 14;
-  for (const { title: name, note, bars } of groups) {
+  for (const { title: heading, note, bars } of groups) {
     y += 22;
-    parts.push(text(pad, y, name, { weight: 600, fill: theme.text }));
+    parts.push(text(pad, y, heading, { weight: 600, fill: theme.text }));
     if (note) parts.push(text(width - pad, y, note, { fill: theme.accent, weight: 600, anchor: "end" }));
     y += 10;
     const most = Math.max(...bars.map(({ value }) => value));
