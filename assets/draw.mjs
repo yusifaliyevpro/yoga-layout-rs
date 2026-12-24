@@ -22,7 +22,7 @@ export const svg = (width, height, label, body) =>
 export const pixels = (rows, size, left, top, color) => {
   const paths = new Map();
   for (const [y, row] of rows.entries()) {
-    for (const [x, character] of [...row].entries()) {
+    for (const [x, character] of row.split("").entries()) {
       const fill = character === "." ? undefined : color(character, x, y);
       if (!fill) continue;
       const square = `M${round(left + x * size)} ${round(top + y * size)}h${size}v${size}h-${size}z`;
@@ -79,10 +79,10 @@ export const testChart = (theme, { title, subtitle, caption, total, done, colors
   const [pad, rows] = [24, 14];
   const columns = Math.ceil(total / rows);
   const step = (width - pad * 2) / columns;
-  const grid = Array.from({ length: rows }, (_, y) => Array.from({ length: columns }, (_, x) => (x * rows + y < total ? (x * rows + y < done ? "X" : "o") : ".")).join(""));
+  const grid = Array.from({ length: rows }, (_row, y) => Array.from({ length: columns }, (_column, x) => (x * rows + y < total ? (x * rows + y < done ? "X" : "o") : ".")).join(""));
   const paths = new Map();
   for (const [y, row] of grid.entries()) {
-    for (const [x, character] of [...row].entries()) {
+    for (const [x, character] of row.split("").entries()) {
       if (character === ".") continue;
       const fill = character === "o" ? theme.bar : colors[Math.floor((x / columns) * colors.length)];
       const square = `M${round(pad + x * step)} ${round(76 + y * step)}h${round(step - 1.4)}v${round(step - 1.4)}h-${round(step - 1.4)}z`;
