@@ -77,11 +77,11 @@ export const panels = (theme, { panels: all, caption, accent, glow, width = 840 
 };
 
 /**
- * All results below each other, with a heading for each. This is what the readmes show, always in light colors.
+ * All results below each other, with a heading for each. This is what the readmes show, always in dark colors.
  * `groups: [{ title, note, bars: [{ name, value, label, isOurs }] }]`
  */
 export const list = ({ title, subtitle, caption, accent, groups, width = 760, names = 130 }) => {
-  const [ink, soft, gray] = ["#1f2328", "#57606a", "#8b8f97"];
+  const [ink, soft, gray] = ["#f0f6fc", "#a9b3be", "#6e7681"];
   const [pad, row, bar] = [28, 28, 15];
   const start = pad + names;
   const room = width - pad - start - 78;
@@ -109,7 +109,7 @@ export const list = ({ title, subtitle, caption, accent, groups, width = 760, na
   parts.push(text(pad, (y += 28), caption, { size: 13, fill: soft }));
   const height = Math.round(y + pad - 6);
   const label = `${title}. ${groups.map((group) => `${group.title}: ${group.bars.map((one) => `${one.name} ${one.label}`).join(", ")}`).join(". ")}`;
-  const background = `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="12" fill="#ffffff" stroke="#d0d7de"/>`;
+  const background = `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="12" fill="#0d1117" stroke="#30363d"/>`;
   return svg(width, height, label, [background, ...parts].join("\n"));
 };
 

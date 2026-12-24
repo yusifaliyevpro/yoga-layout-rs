@@ -46,7 +46,7 @@ save(
   list({
     title: "Calculating a layout",
     subtitle: "Cases from Yoga's own benchmark, including creating the nodes",
-    accent: "#0a9f6e",
+    accent: "#10c48b",
     groups: speed.map(({ title, result, bars }, index) => ({
       title: ["110 nodes that share the space", "11,110 nodes, five levels deep", "Changing one of them, and calculating again"][index],
       note: `${result} as fast as Yoga in C++`,
