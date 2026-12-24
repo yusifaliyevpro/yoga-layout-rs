@@ -48,6 +48,11 @@ YOGA_LAYOUT_CASES=target/random.jsonl cargo test --profile compare --test compar
 
 ## Releases
 
-Raise `version` in `Cargo.toml` and open a pull request. When it is merged, `publish.yml` runs CI, publishes
-to crates.io, and creates the tag and the GitHub release. The notes are generated from the pull requests, so
+Raise `version` in `Cargo.toml` and open a pull request. When it is merged and CI passed, `publish.yml`
+publishes to crates.io, and creates the tag and the GitHub release. The notes are generated from the pull requests, so
 give them titles that read well there. There is no changelog file.
+
+- CI runs once for each merge. Its last job starts `publish.yml` if the version is new, which checks that this CI run passed
+  for this very commit. `workflow_run` would be simpler, but crates.io doesn't trust it.
+- Nothing is published before the environment `crates-io` is approved on GitHub.
+- Actions are pinned to exact commits, with the version behind them. Change both together.
