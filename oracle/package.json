@@ -1,0 +1,9 @@
+{
+  "name": "oracle",
+  "private": true,
+  "description": "The real Yoga, for recording what it calculates",
+  "type": "module",
+  "dependencies": {
+    "yoga-layout": "3.2.1"
+  }
+}

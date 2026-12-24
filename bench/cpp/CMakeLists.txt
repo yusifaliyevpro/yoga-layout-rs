@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.13)
+project(yoga-bench CXX)
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../oracle/.upstream/yoga/cmake/project-defaults.cmake)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../oracle/.upstream/yoga/yoga yoga)
+add_executable(yoga-bench main.cpp)
+target_link_libraries(yoga-bench yogacore)

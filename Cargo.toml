@@ -1,0 +1,32 @@
+[package]
+name = "yoga-layout-rs"
+description = "Pure Rust port of the Yoga flexbox layout engine, with exactly the same results"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+authors = ["Yusif Aliyev"]
+repository = "https://github.com/yusifaliyevpro/yoga-layout-rs"
+documentation = "https://docs.rs/yoga-layout-rs"
+readme = "README.md"
+keywords = ["flexbox", "layout", "yoga", "ui", "css"]
+categories = ["gui", "rendering", "web-programming"]
+include = ["/src", "/README.md", "/LICENSE"]
+
+[lib]
+name = "yoga_layout"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+# Optimized but quick to build, for large comparison runs.
+[profile.compare]
+inherits = "release"
+debug-assertions = true
