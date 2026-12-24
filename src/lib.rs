@@ -1,4 +1,7 @@
 #![doc = include_str!("../README.md")]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/icon.svg"
+)]
 
 mod algorithm;
 mod config;
