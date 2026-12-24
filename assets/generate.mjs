@@ -1,7 +1,7 @@
 // Draws the logo and the charts again. Run it after `node bench/run.mjs`.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { panels, pixels, save, saveThemes, social, svg } from "./draw.mjs";
+import { list, panels, pixels, save, saveThemes, social, svg } from "./draw.mjs";
 
 const dir = import.meta.dirname;
 
@@ -36,13 +36,27 @@ const panel = (name, title) => {
   ].map(([key, shown]) => ({ name: shown, value: microseconds[key], label: label(microseconds[key]), isOurs: key === "yoga-layout-rs" }));
   return { title, result: `${(microseconds["Yoga (C++)"] / microseconds["yoga-layout-rs"]).toFixed(1)}×`, word: "vs. C++", bars };
 };
-saveThemes(dir, "speed", (theme) =>
-  panels(theme, {
-    accent: "#0fbf86",
-    glow: [colors[0], colors[11]],
-    panels: [panel("Nested flex", "Layout of 110 nodes"), panel("Huge nested layout", "Layout of 11,110 nodes"), panel("Change one node of the huge layout", "Change one node")],
-    caption: "Cases from Yoga's own benchmark. Windows 11, i7-12700H.",
+const speed = [
+  panel("Nested flex", "Layout of 110 nodes"),
+  panel("Huge nested layout", "Layout of 11,110 nodes"),
+  panel("Change one node of the huge layout", "Change one node"),
+];
+save(
+  join(dir, "speed.svg"),
+  list({
+    title: "Calculating a layout",
+    subtitle: "Cases from Yoga's own benchmark, including creating the nodes",
+    accent: "#0a9f6e",
+    groups: speed.map(({ title, result, bars }, index) => ({
+      title: ["110 nodes that share the space", "11,110 nodes, five levels deep", "Changing one of them, and calculating again"][index],
+      note: `${result} as fast as Yoga in C++`,
+      bars: bars.toSorted((a, b) => b.value - a.value),
+    })),
+    caption: "Yoga 3.2.1 with link-time optimization, taffy 0.17. Windows 11, i7-12700H. Shorter is better.",
   }),
+);
+saveThemes(dir, "speed", (theme) =>
+  panels(theme, { accent: "#0fbf86", glow: [colors[0], colors[11]], panels: speed, caption: "Cases from Yoga's own benchmark. Windows 11, i7-12700H." }),
 );
 const lines = ["Yoga in pure Rust. The layout", "engine of React Native and Ink,", "with exactly the same results."];
 save(join(dir, "social.svg"), social({ rows: crab, color, name: "yoga-layout-rs", lines, facts: "2–6× as fast as the C++ version" }));

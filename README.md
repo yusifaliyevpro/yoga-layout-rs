@@ -15,10 +15,7 @@
 a complete port of version 3.2.1, with no `unsafe` code and no dependencies.
 
 <p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/speed-dark.svg">
-  <img src="https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/speed-light.svg" alt="Layouts take between a half and a sixth of the time of Yoga in C++, and less than with taffy">
-</picture>
+  <img src="https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/speed.svg" alt="Layouts take between a half and a sixth of the time of Yoga in C++, and less than with taffy">
 </p>
 
 ```rust
