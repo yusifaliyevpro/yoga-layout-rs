@@ -1,6 +1,8 @@
 //! The node tree: structure, styles and dirty tracking.
 
-use crate::algorithm::{BaselineFn, Engine, MeasureFn};
+use std::num::NonZeroU32;
+
+use crate::algorithm::{BaselineFn, Engine, Item, MeasureFn};
 use crate::config::Config;
 use crate::layout::Layout;
 use crate::style::{
@@ -10,12 +12,13 @@ use crate::style::{
 
 /// A node of a [`Tree`]. Ids of released nodes may be used again.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct NodeId(u32);
+pub struct NodeId(NonZeroU32);
 
 impl NodeId {
     /// Small and unique among the nodes of a tree, for keeping other data in a list.
+    #[inline]
     pub fn index(self) -> usize {
-        self.0 as usize
+        self.0.get() as usize - 1
     }
 }
 
@@ -26,9 +29,9 @@ pub struct Node {
     pub(crate) layout: Layout,
     pub(crate) parent: Option<NodeId>,
     pub(crate) children: Vec<NodeId>,
-    /// Width and height after equal minimum and maximum sizes override them.
-    pub(crate) processed: [Length; 2],
-    pub(crate) line_index: usize,
+    /// Equal minimum and maximum sizes override the width or height.
+    pub(crate) is_fixed: [bool; 2],
+    pub(crate) line_index: u32,
     pub(crate) is_dirty: bool,
     /// Sized by the measure function, and rounded so that text is never cut off.
     pub(crate) is_measured: bool,
@@ -38,7 +41,8 @@ pub struct Node {
     pub(crate) always_forms_containing_block: bool,
     pub(crate) has_new_layout: bool,
     /// The children with those of `display: contents` nodes in their place, if there are any.
-    pub(crate) flattened: Option<Box<[NodeId]>>,
+    #[expect(clippy::box_collection, reason = "hardly any node has them, and this is smaller")]
+    pub(crate) flattened: Option<Box<Vec<NodeId>>>,
 }
 
 impl Node {
@@ -46,6 +50,13 @@ impl Node {
     #[inline]
     pub(crate) fn layout_children(&self) -> &[NodeId] {
         self.flattened.as_deref().unwrap_or(&self.children)
+    }
+
+    /// The width or height that applies.
+    #[inline]
+    pub(crate) fn size(&self, dimension: Dimension) -> Length {
+        let axis = dimension as usize;
+        if self.is_fixed[axis] { self.style.max_dimensions[axis] } else { self.style.dimensions[axis] }
     }
 }
 
@@ -63,6 +74,8 @@ pub struct Tree {
     pub(crate) config_version: u32,
     /// Whether any node ever had `display: contents`, which takes some extra work.
     uses_contents: bool,
+    /// Kept between passes for its memory.
+    pub(crate) items: Vec<Item>,
 }
 
 #[doc(hidden)]
@@ -71,7 +84,7 @@ impl std::ops::Index<NodeId> for Tree {
 
     #[inline]
     fn index(&self, id: NodeId) -> &Node {
-        &self.nodes[id.0 as usize]
+        &self.nodes[id.index()]
     }
 }
 
@@ -79,7 +92,7 @@ impl std::ops::Index<NodeId> for Tree {
 impl std::ops::IndexMut<NodeId> for Tree {
     #[inline]
     fn index_mut(&mut self, id: NodeId) -> &mut Node {
-        &mut self.nodes[id.0 as usize]
+        &mut self.nodes[id.index()]
     }
 }
 
@@ -119,7 +132,7 @@ impl Tree {
             return id;
         }
         self.nodes.push(node);
-        NodeId(self.nodes.len() as u32 - 1)
+        NodeId(u32::try_from(self.nodes.len()).ok().and_then(NonZeroU32::new).expect("too many nodes"))
     }
 
     /// Release a node and everything below it. Their ids may be reused.
@@ -315,7 +328,7 @@ impl Tree {
         self[id].flattened = has_contents.then(|| {
             let mut children = Vec::new();
             collect(self, id, &mut children);
-            children.into()
+            Box::new(children)
         });
     }
 

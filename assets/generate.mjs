@@ -25,7 +25,7 @@ const color = (character, _, y) => (character === "W" ? "#0d1117" : colors[y]);
 save(join(dir, "icon.svg"), svg(512, 512, "yoga-layout-rs", `<rect width="512" height="512" rx="104" fill="#0d1117"/>\n${pixels(crab, 25, 43.5, 106, color)}`));
 
 const { cases } = JSON.parse(readFileSync(join(dir, "../bench/results.json"), "utf8"));
-const label = (time) => (time < 1000 ? `${Math.round(time)} µs` : `${(time / 1000).toFixed(1)} ms`);
+const label = (time) => (time < 1000 ? `${time < 10 ? time.toFixed(1) : Math.round(time)} µs` : `${(time / 1000).toFixed(1)} ms`);
 const panel = (name, title) => {
   const { microseconds } = cases.find((one) => one.name === name);
   const bars = [
@@ -34,7 +34,8 @@ const panel = (name, title) => {
     ["Yoga (C++)", "Yoga, C++"],
     ["yoga-layout (npm)", "Yoga, npm"],
   ].map(([key, shown]) => ({ name: shown, value: microseconds[key], label: label(microseconds[key]), isOurs: key === "yoga-layout-rs" }));
-  return { title, result: `${(microseconds["Yoga (C++)"] / microseconds["yoga-layout-rs"]).toFixed(1)}×`, word: "vs. C++", bars };
+  const factor = microseconds["Yoga (C++)"] / microseconds["yoga-layout-rs"];
+  return { title, result: `${factor < 10 ? factor.toFixed(1) : Math.round(factor)}×`, word: "vs. C++", bars };
 };
 const speed = [
   panel("Nested flex", "Layout of 110 nodes"),
@@ -59,4 +60,4 @@ saveThemes(dir, "speed", (theme) =>
   panels(theme, { accent: "#0fbf86", glow: [colors[0], colors[11]], panels: speed, caption: "Cases from Yoga's own benchmark. Windows 11, i7-12700H." }),
 );
 const lines = ["Yoga in pure Rust. The layout", "engine of React Native and Ink,", "with exactly the same results."];
-save(join(dir, "social.svg"), social({ rows: crab, color, name: "yoga-layout-rs", lines, facts: "2–6× as fast as the C++ version" }));
+save(join(dir, "social.svg"), social({ rows: crab, color, name: "yoga-layout-rs", lines, facts: "3–6× as fast as the C++ version" }));

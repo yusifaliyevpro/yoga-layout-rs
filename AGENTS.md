@@ -37,6 +37,15 @@ node oracle/gen-random.mjs 20000 7 target/random.jsonl
 YOGA_LAYOUT_CASES=target/random.jsonl cargo test --profile compare --test compare
 ```
 
+### Test-driven development
+
+- **Bugs:** first write a test that reproduces the bug, and see it fail for the right reason. Then fix it, and see the test
+  pass.
+- **Features and optimizations:** first implement them, then write tests for them in the same pull request. For an
+  optimization, measure before and after, and make sure that a test fails when its shortcut is wrong.
+- When a random tree finds a mistake, copy its line from `target/random.jsonl` to `tests/data/special.jsonl`.
+- Run all checks at the end, so that everything else stays green.
+
 ## Rules
 
 - No `unsafe`, no dependencies.
