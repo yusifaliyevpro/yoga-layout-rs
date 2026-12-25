@@ -1,7 +1,7 @@
 // Draws the logo and the charts again. Run it after `node bench/run.mjs`.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { list, panels, pixels, save, saveThemes, social, svg } from "./draw.mjs";
+import { list, pixels, save, social, svg } from "./draw.mjs";
 
 const dir = import.meta.dirname;
 
@@ -55,9 +55,6 @@ save(
     })),
     caption: "Yoga 3.2.1 with link-time optimization, taffy 0.17. Windows 11, i7-12700H. Shorter is better.",
   }),
-);
-saveThemes(dir, "speed", (theme) =>
-  panels(theme, { accent: "#0fbf86", glow: [colors[0], colors[11]], panels: speed, caption: "Cases from Yoga's own benchmark. Windows 11, i7-12700H." }),
 );
 const lines = ["Yoga in pure Rust. The layout", "engine of React Native and Ink,", "with exactly the same results."];
 save(join(dir, "social.svg"), social({ rows: crab, color, name: "yoga-layout-rs", lines, facts: "3–6× as fast as the C++ version" }));
