@@ -15,7 +15,7 @@
 a complete port of version 3.2.1, with no `unsafe` code and no dependencies.
 
 <p>
-  <img src="https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/speed.svg" alt="Layouts take between a half and a sixth of the time of Yoga in C++, and less than with taffy">
+  <img src="https://raw.githubusercontent.com/yusifaliyevpro/yoga-layout-rs/main/assets/speed.svg" alt="Layouts take between a third and a sixth of the time of Yoga in C++, and less than with taffy. Small changes are 200 times as fast">
 </p>
 
 ```rust
@@ -62,15 +62,16 @@ calculate on a server what a phone will show.
 
 | Case from [Yoga's benchmark](https://github.com/facebook/yoga/blob/v3.2.1/benchmark/YGBenchmark.c) | yoga-layout-rs | Yoga (C++) | taffy   | yoga-layout (npm) |
 | -------------------------------------------------------------------------------------------------- | -------------- | ---------- | ------- | ----------------- |
-| Stack with flex                                                                                    | 2.9 µs         | 11.9 µs    | 3.8 µs  | 43.6 µs           |
-| Align stretch in undefined axis                                                                    | 3.4 µs         | 9.6 µs     | 4.9 µs  | 44.3 µs           |
-| Nested flex                                                                                        | 44.5 µs        | 254 µs     | 94 µs   | 732 µs            |
-| Huge nested layout                                                                                 | 6.98 ms        | 12.7 ms    | 14.5 ms | 47.7 ms           |
-| Change one node of the huge layout                                                                 | 282 µs         | 895 µs     | 606 µs  | 1.31 ms           |
+| Stack with flex                                                                                    | 2.4 µs         | 11.3 µs    | 5.1 µs  | 41.6 µs           |
+| Align stretch in undefined axis                                                                    | 2.5 µs         | 9.6 µs     | 5.3 µs  | 42.2 µs           |
+| Nested flex                                                                                        | 38.7 µs        | 234 µs     | 72.6 µs | 569 µs            |
+| Huge nested layout                                                                                 | 4.5 ms         | 14.1 ms    | 12.1 ms | 43.3 ms           |
+| Change one node of the huge layout                                                                 | 3.5 µs         | 703 µs     | 614 µs  | 1.27 ms           |
 
 Medians on Windows 11 with an i7-12700H. Yoga is built with MSVC and link-time optimization, and every program creates,
-calculates and frees the nodes. The last case only changes a width and calculates again. Run `node bench/run.mjs` in the
-repository to measure it on your computer.
+calculates and frees the nodes. The last case only changes a width and calculates again. Yoga rounds the positions of all
+nodes then, and this port only those that can have changed. Run `node bench/run.mjs` in the repository to measure it on
+your computer.
 
 ## How do you know that it's the same?
 

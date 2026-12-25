@@ -1,7 +1,7 @@
 [package]
 name = "yoga-layout-rs"
 description = "Pure Rust port of the Yoga flexbox layout engine, with exactly the same results"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"

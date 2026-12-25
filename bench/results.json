@@ -1,51 +1,51 @@
 {
   "machine": "12th Gen Intel(R) Core(TM) i7-12700H",
   "platform": "win32",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "cases": [
     {
       "name": "Stack with flex",
       "microseconds": {
-        "yoga-layout-rs": 2.9,
-        "Yoga (C++)": 11.9,
-        "taffy": 3.8,
-        "yoga-layout (npm)": 43.6
+        "yoga-layout-rs": 2.4,
+        "Yoga (C++)": 11.3,
+        "taffy": 5.1,
+        "yoga-layout (npm)": 41.6
       }
     },
     {
       "name": "Align stretch in undefined axis",
       "microseconds": {
-        "yoga-layout-rs": 3.4,
+        "yoga-layout-rs": 2.5,
         "Yoga (C++)": 9.6,
-        "taffy": 4.9,
-        "yoga-layout (npm)": 44.3
+        "taffy": 5.3,
+        "yoga-layout (npm)": 42.2
       }
     },
     {
       "name": "Nested flex",
       "microseconds": {
-        "yoga-layout-rs": 44.5,
-        "Yoga (C++)": 254,
-        "taffy": 94,
-        "yoga-layout (npm)": 732
+        "yoga-layout-rs": 38.7,
+        "Yoga (C++)": 234,
+        "taffy": 72.6,
+        "yoga-layout (npm)": 569
       }
     },
     {
       "name": "Huge nested layout",
       "microseconds": {
-        "yoga-layout-rs": 6980,
-        "Yoga (C++)": 12700,
-        "taffy": 14500,
-        "yoga-layout (npm)": 47700
+        "yoga-layout-rs": 4500,
+        "Yoga (C++)": 14100,
+        "taffy": 12100,
+        "yoga-layout (npm)": 43300
       }
     },
     {
       "name": "Change one node of the huge layout",
       "microseconds": {
-        "yoga-layout-rs": 282,
-        "Yoga (C++)": 895,
-        "taffy": 606,
-        "yoga-layout (npm)": 1310
+        "yoga-layout-rs": 3.5,
+        "Yoga (C++)": 703,
+        "taffy": 614,
+        "yoga-layout (npm)": 1270
       }
     }
   ]

@@ -441,6 +441,41 @@ impl Style {
         self.display == Display::None
     }
 
+    pub(crate) fn resolve_direction(&self, owner_direction: Direction) -> Direction {
+        match (self.direction, owner_direction) {
+            (Direction::Inherit, Direction::Inherit) => Direction::Ltr,
+            (Direction::Inherit, inherited) => inherited,
+            (own, _) => own,
+        }
+    }
+
+    pub(crate) fn grow_factor(&self) -> f32 {
+        self.flex_grow.or(self.flex.filter(|flex| *flex > 0.0)).unwrap_or(0.0)
+    }
+
+    pub(crate) fn shrink_factor(&self, use_web_defaults: bool) -> f32 {
+        if use_web_defaults {
+            return self.flex_shrink.unwrap_or(1.0);
+        }
+        self.flex_shrink.or(self.flex.filter(|flex| *flex < 0.0).map(|flex| -flex)).unwrap_or(0.0)
+    }
+
+    /// How the node is aligned in a container.
+    pub(crate) fn alignment_in(&self, align_items: Align, is_row: bool) -> Align {
+        let align = if self.align_self == Align::Auto { align_items } else { self.align_self };
+        if align == Align::Baseline && !is_row { Align::FlexStart } else { align }
+    }
+
+    /// Whether there are neither margins nor insets.
+    pub(crate) fn has_no_offsets(&self) -> bool {
+        self.margin.0.is_none() && self.position.0.is_none()
+    }
+
+    /// Whether there is a margin, border or padding.
+    pub(crate) fn has_edges(&self) -> bool {
+        self.margin.0.is_some() || self.border.0.is_some() || self.padding.0.is_some()
+    }
+
     pub(crate) fn margin_at(&self, edge: PhysicalEdge, direction: Direction, width: f32) -> f32 {
         or_zero(self.margin.resolve(edge, direction).resolve(width))
     }
@@ -522,6 +557,9 @@ impl Style {
     ) -> f32 {
         let value = length.resolve(reference);
         if self.box_sizing == BoxSizing::BorderBox {
+            return value;
+        }
+        if self.padding.0.is_none() && self.border.0.is_none() {
             return value;
         }
         let axis = match dimension {

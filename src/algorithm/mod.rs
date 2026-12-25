@@ -6,10 +6,11 @@
 mod absolute;
 mod cache;
 mod flex;
+pub(crate) use flex::Item;
 mod rounding;
 
 use crate::config::Config;
-use crate::layout::{CachedMeasurement, MAX_CACHED_MEASUREMENTS};
+use crate::layout::{CachedMeasurement, EdgeWidths};
 use crate::style::{
     Align, Dimension, Direction, Display, FlexDirection, Length, PhysicalEdge, PositionType, inexact_eq,
 };
@@ -79,6 +80,8 @@ pub(crate) struct Engine<'t, 'm> {
     config: Config,
     config_version: u32,
     generation: u32,
+    /// The items of all containers that are being laid out, with the innermost last.
+    items: Vec<Item>,
 }
 
 impl<'t, 'm> Engine<'t, 'm> {
@@ -89,11 +92,12 @@ impl<'t, 'm> Engine<'t, 'm> {
         generation: u32,
     ) -> Self {
         let (config, config_version) = (tree.config(), tree.config_version);
-        Self { tree, measure, baseline, config, config_version, generation }
+        let items = std::mem::take(&mut tree.items);
+        Self { tree, measure, baseline, config, config_version, generation, items }
     }
 
     pub fn run(&mut self, root: NodeId, owner_width: f32, owner_height: f32, owner_direction: Direction) {
-        self.process_dimensions(root);
+        self.tree[root].process_dimensions();
         let direction = self.resolve_direction(root, owner_direction);
         let size = |axis: FlexDirection, owner_size: f32| {
             let dimension = axis.dimension();
@@ -118,12 +122,13 @@ impl<'t, 'm> Engine<'t, 'm> {
         };
         if self.layout_node(root, constraints, owner_direction, true, 0) {
             let direction = self.tree.layout(root).direction;
-            self.set_initial_position(root, direction, owner_width, owner_height);
+            self.tree[root].set_initial_position(direction, owner_width, owner_height);
             let scale = self.config.point_scale_factor;
             if scale != 0.0 {
-                rounding::round_layout(self.tree, root, f64::from(scale), 0.0, 0.0);
+                rounding::round_layout(self.tree, root, f64::from(scale));
             }
         }
+        self.tree.items = std::mem::take(&mut self.items);
     }
 
     #[inline]
@@ -137,31 +142,11 @@ impl<'t, 'm> Engine<'t, 'm> {
     }
 
     fn resolve_direction(&self, id: NodeId, owner_direction: Direction) -> Direction {
-        match (self.tree[id].style.direction, owner_direction) {
-            (Direction::Inherit, Direction::Inherit) => Direction::Ltr,
-            (Direction::Inherit, inherited) => inherited,
-            (own, _) => own,
-        }
-    }
-
-    /// Equal minimum and maximum sizes act as a fixed size.
-    fn process_dimensions(&mut self, id: NodeId) {
-        let node = &mut self.tree[id];
-        for axis in 0..2 {
-            let (min, max) = (node.style.min_dimensions[axis], node.style.max_dimensions[axis]);
-            let is_fixed = match (max, min) {
-                (Length::Points(max), Length::Points(min)) | (Length::Percent(max), Length::Percent(min)) => {
-                    inexact_eq(max, min)
-                }
-                (Length::Auto, Length::Auto) => true,
-                _ => false,
-            };
-            node.processed[axis] = if is_fixed { max } else { node.style.dimensions[axis] };
-        }
+        self.tree[id].style.resolve_direction(owner_direction)
     }
 
     fn has_definite_length(&self, id: NodeId, dimension: Dimension, owner_size: f32) -> bool {
-        self.tree[id].processed[dimension as usize].resolve(owner_size) >= 0.0
+        self.tree[id].size(dimension).resolve(owner_size) >= 0.0
     }
 
     fn resolved_dimension(
@@ -173,13 +158,7 @@ impl<'t, 'm> Engine<'t, 'm> {
         owner_width: f32,
     ) -> f32 {
         let node = &self.tree[id];
-        node.style.resolve_size(
-            node.processed[dimension as usize],
-            dimension,
-            direction,
-            reference,
-            owner_width,
-        )
+        node.style.resolve_size(node.size(dimension), dimension, direction, reference, owner_width)
     }
 
     fn resolve_flex_basis(
@@ -205,34 +184,12 @@ impl<'t, 'm> Engine<'t, 'm> {
     /// The root never flexes.
     fn flex_grow(&self, id: NodeId) -> f32 {
         let node = &self.tree[id];
-        if node.parent.is_none() {
-            return 0.0;
-        }
-        node.style.flex_grow.or(node.style.flex.filter(|flex| *flex > 0.0)).unwrap_or(0.0)
-    }
-
-    fn flex_shrink(&self, id: NodeId) -> f32 {
-        let node = &self.tree[id];
-        if node.parent.is_none() {
-            return 0.0;
-        }
-        if self.config.use_web_defaults {
-            return node.style.flex_shrink.unwrap_or(1.0);
-        }
-        node.style.flex_shrink.or(node.style.flex.filter(|flex| *flex < 0.0).map(|flex| -flex)).unwrap_or(0.0)
-    }
-
-    fn is_flexible(&self, id: NodeId) -> bool {
-        !self.tree[id].style.is_absolute() && (self.flex_grow(id) != 0.0 || self.flex_shrink(id) != 0.0)
+        if node.parent.is_none() { 0.0 } else { node.style.grow_factor() }
     }
 
     fn child_alignment(&self, parent: NodeId, child: NodeId) -> Align {
         let parent = &self.tree[parent].style;
-        let align = match self.tree[child].style.align_self {
-            Align::Auto => parent.align_items,
-            align => align,
-        };
-        if align == Align::Baseline && !parent.flex_direction.is_row() { Align::FlexStart } else { align }
+        self.tree[child].style.alignment_in(parent.align_items, parent.flex_direction.is_row())
     }
 
     fn padding_and_border(&self, id: NodeId, axis: FlexDirection, direction: Direction, width: f32) -> f32 {
@@ -278,11 +235,6 @@ impl<'t, 'm> Engine<'t, 'm> {
             .max(self.padding_and_border(id, axis, direction, width))
     }
 
-    fn outer_size(&self, id: NodeId, axis: FlexDirection, width: f32) -> f32 {
-        let node = &self.tree[id];
-        node.layout.measured(axis.dimension()) + node.style.margin_along(axis, width)
-    }
-
     /// Turn an offset from one edge into the offset from the opposite edge.
     fn opposite_position(&self, position: f32, axis: FlexDirection, container: NodeId, id: NodeId) -> f32 {
         let dimension = axis.dimension();
@@ -293,33 +245,6 @@ impl<'t, 'm> Engine<'t, 'm> {
         let start = self.tree.layout(child).position(axis.flex_start());
         let position = self.opposite_position(start, axis, container, child);
         self.tree[child].layout.set_position(axis.flex_end(), position);
-    }
-
-    /// Start from margins and relative insets; the flex algorithm adds to this later.
-    fn set_initial_position(
-        &mut self,
-        id: NodeId,
-        direction: Direction,
-        owner_width: f32,
-        owner_height: f32,
-    ) {
-        let node = &mut self.tree[id];
-        let resolved = if node.parent.is_some() { direction } else { Direction::Ltr };
-        let main_axis = node.style.flex_direction.resolve(resolved);
-        for axis in [main_axis, main_axis.cross(resolved)] {
-            let size = if axis.is_row() { owner_width } else { owner_height };
-            let style = &node.style;
-            let offset = if style.position_type == PositionType::Static {
-                0.0
-            } else if style.has_inset(axis.inline_start(resolved), resolved) {
-                style.inset_at(axis.inline_start(resolved), resolved, size)
-            } else {
-                -style.inset_at(axis.inline_end(resolved), resolved, size)
-            };
-            for edge in [axis.inline_start(direction), axis.inline_end(direction)] {
-                node.layout.set_position(edge, node.style.margin_at(edge, direction, owner_width) + offset);
-            }
-        }
     }
 
     /// Size a node, and with `performs_layout` also position everything inside it. Returns whether
@@ -340,57 +265,53 @@ impl<'t, 'm> Engine<'t, 'm> {
             || node.layout.last_owner_direction != owner_direction
             || node.layout.config_version != self.config_version;
         if needs_visit {
-            node.layout.cached_count = 0;
+            node.layout.cached_measurements.clear();
             node.layout.cached_layout = CachedMeasurement::EMPTY;
         }
 
         let layout = &node.layout;
-        let measurements = &layout.cached_measurements[..layout.cached_count];
         let cached = if node.is_measured {
             let margins = [
                 node.style.margin_along(FlexDirection::Row, owner[0]),
                 node.style.margin_along(FlexDirection::Column, owner[0]),
             ];
-            std::iter::once(&layout.cached_layout)
-                .chain(measurements)
-                .find(|cached| cached.answers(available, modes, margins, scale))
-        } else if performs_layout {
-            Some(&layout.cached_layout).filter(|cached| cached.matches(available, modes))
+            let question = cache::Question::new(available, modes, margins, scale);
+            let answers = |cached: &CachedMeasurement| question.is_answered_by(cached);
+            Some(layout.cached_layout).filter(answers).or_else(|| layout.cached_measurements.find(answers))
         } else {
-            measurements.iter().find(|cached| cached.matches(available, modes))
+            let matches = |cached: &CachedMeasurement| cached.matches(available, modes);
+            if performs_layout {
+                Some(layout.cached_layout).filter(matches)
+            } else {
+                layout.cached_measurements.find(matches)
+            }
         };
         let cached = cached.map(|cached| cached.computed);
 
-        match cached {
-            Some(computed) if !needs_visit => self.tree[id].layout.measured = computed,
-            _ => {
-                self.compute(id, constraints, owner_direction, performs_layout, depth);
-                let layout = &mut self.tree[id].layout;
-                layout.last_owner_direction = owner_direction;
-                layout.config_version = self.config_version;
-                if cached.is_none() {
-                    let entry = CachedMeasurement { available, modes, computed: layout.measured };
-                    if layout.cached_count == MAX_CACHED_MEASUREMENTS {
-                        layout.cached_count = 0;
-                    }
-                    if performs_layout {
-                        layout.cached_layout = entry;
-                    } else {
-                        layout.cached_measurements[layout.cached_count] = entry;
-                        layout.cached_count += 1;
-                    }
-                }
-            }
+        if let Some(computed) = cached
+            && !needs_visit
+        {
+            node.layout.measured = computed;
+            node.finish_layout(performs_layout, generation);
+            return false;
         }
 
+        self.compute(id, constraints, owner_direction, performs_layout, depth);
         let node = &mut self.tree[id];
-        if performs_layout {
-            node.layout.dimensions = node.layout.measured;
-            node.is_dirty = false;
-            node.has_new_layout = true;
+        let layout = &mut node.layout;
+        layout.last_owner_direction = owner_direction;
+        layout.config_version = self.config_version;
+        if cached.is_none() {
+            let entry = CachedMeasurement { available, modes, computed: layout.measured };
+            layout.cached_measurements.make_space();
+            if performs_layout {
+                layout.cached_layout = entry;
+            } else {
+                layout.cached_measurements.push(entry);
+            }
         }
-        node.layout.generation = generation;
-        needs_visit || cached.is_none()
+        node.finish_layout(performs_layout, generation);
+        true
     }
 
     fn compute(
@@ -405,12 +326,21 @@ impl<'t, 'm> Engine<'t, 'm> {
         let direction = self.resolve_direction(id, owner_direction);
         let Node { layout, style, .. } = &mut self.tree[id];
         layout.direction = direction;
-        layout.margin = style.margin.on_every_side(|edge| style.margin_at(edge, direction, owner_width));
-        layout.border = style.border.on_every_side(|edge| style.border_at(edge, direction));
-        layout.padding = style.padding.on_every_side(|edge| style.padding_at(edge, direction, owner_width));
-
-        let margin = layout.margin;
-        let margins = [margin[0] + margin[2], margin[1] + margin[3]];
+        let mut margins = [0.0; 2];
+        if style.has_edges() {
+            let edges = layout.edges.get_or_insert_default();
+            **edges = EdgeWidths {
+                margin: style.margin.on_every_side(|edge| style.margin_at(edge, direction, owner_width)),
+                border: style.border.on_every_side(|edge| style.border_at(edge, direction)),
+                padding: style.padding.on_every_side(|edge| style.padding_at(edge, direction, owner_width)),
+            };
+            margins = [edges.margin[0] + edges.margin[2], edges.margin[1] + edges.margin[3]];
+        } else {
+            layout.edges = None;
+        }
+        if performs_layout {
+            layout.reach = f32::INFINITY;
+        }
         let [width, height] = constraints.available;
         let content = Constraints { available: [width - margins[0], height - margins[1]], ..constraints };
 
@@ -522,16 +452,6 @@ impl<'t, 'm> Engine<'t, 'm> {
         }
     }
 
-    fn uses_baseline(&self, id: NodeId) -> bool {
-        let node = &self.tree[id];
-        node.style.flex_direction.is_row()
-            && (node.style.align_items == Align::Baseline
-                || node.layout_children().iter().any(|&child| {
-                    let style = &self.tree[child].style;
-                    !style.is_absolute() && style.align_self == Align::Baseline
-                }))
-    }
-
     fn zero_out(&mut self, id: NodeId) {
         self.tree[id].layout.zero();
         self.tree[id].has_new_layout = true;
@@ -554,6 +474,56 @@ impl<'t, 'm> Engine<'t, 'm> {
                 node.has_new_layout = true;
                 node.is_dirty = false;
                 self.clean_up_contents(child);
+            }
+        }
+    }
+}
+
+impl Node {
+    fn finish_layout(&mut self, performs_layout: bool, generation: u32) {
+        if performs_layout {
+            self.layout.dimensions = self.layout.measured;
+            self.is_dirty = false;
+            self.has_new_layout = true;
+        }
+        self.layout.generation = generation;
+    }
+
+    /// Equal minimum and maximum sizes act as a fixed size.
+    fn process_dimensions(&mut self) {
+        for axis in 0..2 {
+            let (min, max) = (self.style.min_dimensions[axis], self.style.max_dimensions[axis]);
+            let is_fixed = match (max, min) {
+                (Length::Points(max), Length::Points(min)) | (Length::Percent(max), Length::Percent(min)) => {
+                    inexact_eq(max, min)
+                }
+                (Length::Auto, Length::Auto) => true,
+                _ => false,
+            };
+            self.is_fixed[axis] = is_fixed;
+        }
+    }
+
+    /// Start from margins and relative insets; the flex algorithm adds to this later.
+    fn set_initial_position(&mut self, direction: Direction, owner_width: f32, owner_height: f32) {
+        if self.style.has_no_offsets() {
+            self.layout.position = [0.0; 4];
+            return;
+        }
+        let resolved = if self.parent.is_some() { direction } else { Direction::Ltr };
+        let main_axis = self.style.flex_direction.resolve(resolved);
+        for axis in [main_axis, main_axis.cross(resolved)] {
+            let size = if axis.is_row() { owner_width } else { owner_height };
+            let style = &self.style;
+            let offset = if style.position_type == PositionType::Static {
+                0.0
+            } else if style.has_inset(axis.inline_start(resolved), resolved) {
+                style.inset_at(axis.inline_start(resolved), resolved, size)
+            } else {
+                -style.inset_at(axis.inline_end(resolved), resolved, size)
+            };
+            for edge in [axis.inline_start(direction), axis.inline_end(direction)] {
+                self.layout.set_position(edge, self.style.margin_at(edge, direction, owner_width) + offset);
             }
         }
     }

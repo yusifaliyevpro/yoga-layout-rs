@@ -50,7 +50,9 @@ impl Engine<'_, '_> {
                     has_new_layout |=
                         self.layout_absolute_descendants(block, child, direction, depth + 1, left, top);
                     // Yoga marks all static siblings after a new layout as well.
-                    self.tree[child].has_new_layout |= has_new_layout;
+                    let node = &mut self.tree[child];
+                    node.has_new_layout |= has_new_layout;
+                    node.layout.reach = f32::INFINITY;
                 }
                 PositionType::Absolute => {
                     self.layout_absolute_child(block, parent, child, direction, depth);

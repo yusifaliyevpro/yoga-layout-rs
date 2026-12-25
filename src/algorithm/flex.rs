@@ -6,7 +6,7 @@ use super::absolute::ContainingBlock;
 use super::{Constraints, Engine, SizingMode};
 use crate::config::Errata;
 use crate::style::{
-    Align, Dimension, Direction, FlexDirection, Justify, Overflow, PositionType, Wrap, inexact_eq,
+    Align, Dimension, Direction, FlexDirection, Justify, Length, Overflow, PositionType, Wrap, inexact_eq,
 };
 use crate::tree::NodeId;
 
@@ -27,7 +27,33 @@ struct Flex {
     /// The children don't fit on one line.
     overflows: bool,
     performs_layout: bool,
+    /// Children are aligned with the baselines of their text.
+    uses_baseline: bool,
+    /// Some children don't have the usual [`PositionType::Relative`].
+    has_other_positions: bool,
     depth: u32,
+}
+
+/// A child that takes part in the flex layout, which hidden and absolute ones don't. What stays the same is
+/// looked up only once.
+#[derive(Clone, Copy)]
+pub(crate) struct Item {
+    id: NodeId,
+    line: u32,
+    align: Align,
+    /// Stretches across the line, because neither its size nor its margins say otherwise.
+    can_stretch: bool,
+    has_cross_size: bool,
+    /// Has a minimum or maximum size.
+    has_limits: bool,
+    grow: f32,
+    shrink: f32,
+    basis: f32,
+    /// The flex basis within the minimum and maximum size.
+    bounded_basis: f32,
+    main_margin: f32,
+    cross_margin: f32,
+    main_insets: f32,
 }
 
 impl Flex {
@@ -51,10 +77,7 @@ impl Flex {
 }
 
 struct Line {
-    /// Children on this line, including hidden and absolute ones that don't take part.
-    children: Range<usize>,
-    count: usize,
-    last: Option<NodeId>,
+    items: Range<usize>,
     /// Flex bases, margins and gaps.
     consumed: f32,
     auto_margins: usize,
@@ -108,6 +131,8 @@ impl Engine<'_, '_> {
             cross_mode: modes[cross_axis],
             overflows: false,
             performs_layout,
+            uses_baseline: main.is_row() && style.align_items == Align::Baseline,
+            has_other_positions: false,
             depth,
         };
         let mut inner_main = inner[main_axis];
@@ -115,7 +140,10 @@ impl Engine<'_, '_> {
 
         // 3. Flex basis of each child.
         let child_count = self.child_count(id);
-        let mut total_basis = self.compute_flex_bases(&flex, modes);
+        let mut start = self.items.len();
+        let first = start;
+        let mut total_basis = self.collect_items(&mut flex, modes);
+        let end = self.items.len();
         let gap_main = self.tree[id].style.gap_along(main, inner_main);
         if child_count > 1 {
             total_basis += gap_main * (child_count - 1) as f32;
@@ -127,13 +155,13 @@ impl Engine<'_, '_> {
 
         // 4. Collect children into lines and lay out each one.
         let cross_gap = self.tree[id].style.gap_along(cross, inner_cross);
-        let mut line_count = 0;
+        let mut line_count: u32 = 0;
         let mut total_cross: f32 = 0.0;
         let mut max_main: f32 = 0.0;
-        let mut start = 0;
-        while start < child_count {
-            let mut line = self.collect_line(&flex, owner_direction, inner_main, start, line_count);
-            start = line.children.end;
+        // Without any items, there is still one line.
+        while start < end || line_count == 0 {
+            let mut line = self.collect_line(&flex, owner_direction, inner_main, start..end, line_count);
+            start = line.items.end;
 
             // 5. Flexible lengths along the main axis.
             let mut is_sized_by_content = false;
@@ -190,15 +218,13 @@ impl Engine<'_, '_> {
 
             // 7. Cross axis alignment.
             if performs_layout {
-                for index in line.children.clone() {
-                    let child = self.child(id, index);
-                    if self.is_in_flow(child) {
-                        let offset = self.align_child(&flex, &line, child, inner_main, container_cross)
-                            + leading_cross;
-                        let layout = &mut self.tree[child].layout;
-                        let position = layout.position(cross.flex_start()) + total_cross + offset;
-                        layout.set_position(cross.flex_start(), position);
-                    }
+                for index in line.items.clone() {
+                    let item = self.items[index];
+                    let offset =
+                        self.align_child(&flex, &line, &item, inner_main, container_cross) + leading_cross;
+                    let layout = &mut self.tree[item.id].layout;
+                    let position = layout.position(cross.flex_start()) + total_cross + offset;
+                    layout.set_position(cross.flex_start(), position);
                 }
             }
 
@@ -208,7 +234,7 @@ impl Engine<'_, '_> {
         }
 
         // 8. Alignment of the lines.
-        if performs_layout && (flex.wraps || self.uses_baseline(id)) {
+        if performs_layout && (flex.wraps || flex.uses_baseline) {
             let unclamped = if flex.cross_mode == SizingMode::StretchFit {
                 inner_cross + insets_cross
             } else if self.has_definite_length(id, cross.dimension(), owner[cross_axis]) {
@@ -218,7 +244,8 @@ impl Engine<'_, '_> {
             };
             let content_cross =
                 self.bound_axis(id, cross, direction, unclamped, owner[1], owner_width) - insets_cross;
-            self.align_lines(&flex, line_count, leading_cross, content_cross - total_cross, cross_gap);
+            let free_space = content_cross - total_cross;
+            self.align_lines(&flex, first..end, line_count, leading_cross, free_space, cross_gap);
         }
 
         // 9. Final size of the container.
@@ -241,14 +268,9 @@ impl Engine<'_, '_> {
         }
 
         if performs_layout {
-            self.finish_positions(&flex);
+            self.finish_positions(&flex, first..end);
         }
-    }
-
-    /// Takes part in the flex layout: neither hidden nor absolute.
-    fn is_in_flow(&self, id: NodeId) -> bool {
-        let style = &self.tree[id].style;
-        !style.is_hidden() && !style.is_absolute()
+        self.items.truncate(first);
     }
 
     fn available_inner_size(
@@ -273,63 +295,100 @@ impl Engine<'_, '_> {
         size.min(max).max(min)
     }
 
-    /// Returns the sum of all flex bases and margins.
-    fn compute_flex_bases(&mut self, flex: &Flex, modes: [SizingMode; 2]) -> f32 {
-        let (child_count, generation) = (self.child_count(flex.id), self.generation);
-        // A single child that can both grow and shrink fills the space, so it needn't be measured.
+    /// The only flexible child, if it can both grow and shrink. It fills the space, so it needn't be measured.
+    fn single_flexible_child(&self, id: NodeId) -> Option<NodeId> {
         let mut single = None;
-        if flex.main_mode == SizingMode::StretchFit {
-            for index in 0..child_count {
-                let child = self.child(flex.id, index);
-                if self.is_flexible(child) {
-                    if single.is_some()
-                        || inexact_eq(self.flex_grow(child), 0.0)
-                        || inexact_eq(self.flex_shrink(child), 0.0)
-                    {
-                        single = None;
-                        break;
-                    }
-                    single = Some(child);
+        for &child in self.tree[id].layout_children() {
+            let style = &self.tree[child].style;
+            if style.is_absolute() {
+                continue;
+            }
+            let (grow, shrink) = (style.grow_factor(), style.shrink_factor(self.config.use_web_defaults));
+            if grow != 0.0 || shrink != 0.0 {
+                if single.is_some() || inexact_eq(grow, 0.0) || inexact_eq(shrink, 0.0) {
+                    return None;
                 }
+                single = Some(child);
             }
         }
+        single
+    }
+
+    /// Find the children that take part, with their flex bases. Returns the sum of the bases and margins.
+    fn collect_items(&mut self, flex: &mut Flex, modes: [SizingMode; 2]) -> f32 {
+        let single =
+            if flex.main_mode == SizingMode::StretchFit { self.single_flexible_child(flex.id) } else { None };
+        let container = &self.tree[flex.id].style;
+        let (align_items, container_is_row) = (container.align_items, container.flex_direction.is_row());
 
         let mut total = 0.0;
-        for index in 0..child_count {
+        for index in 0..self.child_count(flex.id) {
             let child = self.child(flex.id, index);
-            self.process_dimensions(child);
-            if self.tree[child].style.is_hidden() {
+            let node = &mut self.tree[child];
+            node.process_dimensions();
+            let style = &node.style;
+            let (is_absolute, is_hidden) = (style.is_absolute(), style.is_hidden());
+            flex.uses_baseline |= container_is_row && !is_absolute && style.align_self == Align::Baseline;
+            if is_hidden {
                 self.zero_out(child);
                 self.tree[child].is_dirty = false;
                 continue;
             }
+            flex.has_other_positions |= style.position_type != PositionType::Relative;
             if flex.performs_layout {
-                let direction = self.resolve_direction(child, flex.direction);
-                self.set_initial_position(child, direction, flex.inner[0], flex.inner[1]);
+                let direction = style.resolve_direction(flex.direction);
+                node.set_initial_position(direction, flex.inner[0], flex.inner[1]);
             }
-            if self.tree[child].style.is_absolute() {
+            if is_absolute {
                 continue;
             }
+
+            let style = &node.style;
+            let align = style.alignment_in(align_items, container_is_row);
+            let is_auto = |edge| style.has_auto_margin(edge, flex.direction);
+            let (inner_width, cross_dimension) = (flex.inner[0], flex.cross.dimension());
+            let mut item = Item {
+                id: child,
+                line: 0,
+                align,
+                can_stretch: align == Align::Stretch
+                    && !is_auto(flex.cross.flex_start())
+                    && !is_auto(flex.cross.flex_end()),
+                has_cross_size: node.size(cross_dimension).resolve(flex.inner_cross()) >= 0.0,
+                has_limits: style.has_limits(Dimension::Width) || style.has_limits(Dimension::Height),
+                grow: style.grow_factor(),
+                shrink: style.shrink_factor(self.config.use_web_defaults),
+                basis: 0.0,
+                bounded_basis: 0.0,
+                main_margin: style.margin_along(flex.main, inner_width),
+                cross_margin: style.margin_along(flex.cross, inner_width),
+                main_insets: style.padding_and_border_along(flex.main, flex.direction, inner_width),
+            };
             if single == Some(child) {
-                let layout = &mut self.tree[child].layout;
-                layout.computed_flex_basis = 0.0;
-                layout.flex_basis_generation = generation;
+                node.layout.computed_flex_basis = 0.0;
+                node.layout.flex_basis_generation = self.generation;
             } else {
-                self.compute_flex_basis(flex, child, modes);
+                self.compute_flex_basis(flex, &item, modes);
+                item.basis = self.tree.layout(child).computed_flex_basis;
             }
-            let node = &self.tree[child];
-            total += node.layout.computed_flex_basis + node.style.margin_along(flex.main, flex.inner[0]);
+            item.bounded_basis = if item.has_limits {
+                let owner = [flex.owner_main(), flex.owner[0]];
+                self.bound_to_limits(child, flex.main, flex.direction, item.basis, owner[0], owner[1])
+            } else {
+                item.basis
+            };
+            total += item.basis + item.main_margin;
+            self.items.push(item);
         }
         total
     }
 
-    fn compute_flex_basis(&mut self, flex: &Flex, child: NodeId, modes: [SizingMode; 2]) {
-        let direction = flex.direction;
+    fn compute_flex_basis(&mut self, flex: &Flex, item: &Item, modes: [SizingMode; 2]) {
+        let (child, insets, direction) = (item.id, item.main_insets, flex.direction);
         // The container's content box is what the child's percentages refer to.
         let owner = flex.inner;
         let is_row = flex.main.is_row();
         let main_size = owner[flex.main.dimension() as usize];
-        let insets = self.padding_and_border(child, flex.main, direction, owner[0]);
         let last_generation =
             std::mem::replace(&mut self.tree[child].layout.flex_basis_generation, self.generation);
         let is_outdated = self.config.web_flex_basis && last_generation != self.generation;
@@ -351,12 +410,8 @@ impl Engine<'_, '_> {
         }
 
         // Measure the child to find its hypothetical main size.
-        let style = &self.tree[child].style;
-        let margins = [
-            style.margin_along(FlexDirection::Row, owner[0]),
-            style.margin_along(FlexDirection::Column, owner[0]),
-        ];
-        let aspect_ratio = style.aspect_ratio;
+        let margins = flex.physical(item.main_margin, item.cross_margin);
+        let aspect_ratio = self.tree[child].style.aspect_ratio;
         let mut size = [f32::NAN; 2];
         let mut child_modes = [SizingMode::MaxContent; 2];
         for (axis, dimension, is_definite) in
@@ -389,7 +444,7 @@ impl Engine<'_, '_> {
         }
 
         // Stretched children are measured with the exact cross size.
-        let stretches = self.child_alignment(flex.id, child) == Align::Stretch;
+        let stretches = item.align == Align::Stretch;
         let is_exact = |axis: usize| !owner[axis].is_nan() && modes[axis] == SizingMode::StretchFit;
         if !is_row && !has_width && is_exact(0) && stretches && child_modes[0] != SizingMode::StretchFit {
             size[0] = owner[0];
@@ -411,7 +466,7 @@ impl Engine<'_, '_> {
         for axis in [FlexDirection::Row, FlexDirection::Column] {
             let index = axis.dimension() as usize;
             let (mode, limited) = self.limit_to_max(
-                child,
+                item,
                 direction,
                 axis,
                 [owner[index], owner[0]],
@@ -430,17 +485,17 @@ impl Engine<'_, '_> {
     /// Apply a maximum size, given the owner's size along the axis and its width.
     fn limit_to_max(
         &self,
-        id: NodeId,
+        item: &Item,
         direction: Direction,
         axis: FlexDirection,
         [owner_size, owner_width]: [f32; 2],
         mode: SizingMode,
         size: f32,
     ) -> (SizingMode, f32) {
-        let style = &self.tree[id].style;
-        if !style.has_limits(axis.dimension()) {
+        if !item.has_limits {
             return (mode, size);
         }
+        let style = &self.tree[item.id].style;
         let max = style.max_size(axis.dimension(), direction, owner_size, owner_width)
             + style.margin_along(axis, owner_width);
         match mode {
@@ -450,20 +505,18 @@ impl Engine<'_, '_> {
         }
     }
 
-    /// Take children until the line is full.
+    /// Take items until the line is full.
     fn collect_line(
         &mut self,
         flex: &Flex,
         owner_direction: Direction,
         inner_main: f32,
-        start: usize,
-        line_index: usize,
+        items: Range<usize>,
+        line_index: u32,
     ) -> Line {
         let gap = self.tree[flex.id].style.gap_along(flex.main, inner_main);
         let mut line = Line {
-            children: start..start,
-            count: 0,
-            last: None,
+            items: items.start..items.start,
             consumed: 0.0,
             auto_margins: 0,
             grow_factors: 0.0,
@@ -472,46 +525,29 @@ impl Engine<'_, '_> {
             main_size: 0.0,
             cross_size: 0.0,
         };
-        for index in start..self.child_count(flex.id) {
-            let child = self.child(flex.id, index);
-            if !self.is_in_flow(child) {
-                line.children.end = index + 1;
-                continue;
-            }
-
-            let basis = self.tree.layout(child).computed_flex_basis;
-            let bounded = self.bound_to_limits(
-                child,
-                flex.main,
-                flex.direction,
-                basis,
-                flex.owner_main(),
-                flex.owner[0],
-            );
-            let node = &mut self.tree[child];
-            let auto_margins = [flex.main.flex_start(), flex.main.flex_end()]
+        for index in items {
+            let item = &mut self.items[index];
+            item.line = line_index;
+            let node = &mut self.tree[item.id];
+            node.line_index = line_index;
+            // Like Yoga, this counts the margins of the item that starts the next line too.
+            line.auto_margins += [flex.main.flex_start(), flex.main.flex_end()]
                 .iter()
                 .filter(|&&edge| node.style.has_auto_margin(edge, owner_direction))
                 .count();
-            // Like Yoga, this counts the margins of the child that starts the next line too.
-            line.auto_margins += auto_margins;
-            node.line_index = line_index;
 
-            let leading_gap = if line.count == 0 { 0.0 } else { gap };
-            let margin = node.style.margin_along(flex.main, flex.inner[0]);
-            let end = line.consumed + bounded + margin + leading_gap;
-            if flex.wraps && line.count > 0 && end > inner_main {
+            let leading_gap = if line.items.is_empty() { 0.0 } else { gap };
+            let end = line.consumed + item.bounded_basis + item.main_margin + leading_gap;
+            if flex.wraps && !line.items.is_empty() && end > inner_main {
                 break;
             }
-            line.consumed += bounded + margin + leading_gap;
-            if self.is_flexible(child) {
-                line.grow_factors += self.flex_grow(child);
-                // Unlike growing, shrinking is relative to the child's size.
-                line.shrink_factors += -self.flex_shrink(child) * basis;
+            line.consumed += item.bounded_basis + item.main_margin + leading_gap;
+            if item.grow != 0.0 || item.shrink != 0.0 {
+                line.grow_factors += item.grow;
+                // Unlike growing, shrinking is relative to the item's size.
+                line.shrink_factors += -item.shrink * item.basis;
             }
-            line.count += 1;
-            line.last = Some(child);
-            line.children.end = index + 1;
+            line.items.end = index + 1;
         }
 
         for factors in [&mut line.grow_factors, &mut line.shrink_factors] {
@@ -522,48 +558,45 @@ impl Engine<'_, '_> {
         line
     }
 
-    /// Distribute the free space in two passes. The first one finds children that hit their minimum
-    /// or maximum size and takes them out of the calculation, the second one sizes all children.
+    /// Distribute the free space in two passes. The first one finds items that hit their minimum or maximum
+    /// size and takes them out of the calculation, the second one sizes all items.
     fn resolve_flexible_lengths(&mut self, flex: &Flex, line: &mut Line, inner_main: f32) {
         let free_space = line.free_space;
-        self.freeze_limited_children(flex, line, inner_main);
-        let distributed = self.size_children(flex, line, inner_main);
+        self.freeze_limited_items(flex, line, inner_main);
+        let distributed = self.size_items(flex, line, inner_main);
         line.free_space = free_space - distributed;
     }
 
-    fn bounded_basis(&self, flex: &Flex, child: NodeId) -> f32 {
-        let basis = self.tree.layout(child).computed_flex_basis;
-        self.bound_to_limits(child, flex.main, flex.direction, basis, flex.owner_main(), flex.owner[0])
+    /// Apply the minimum and maximum size to a size along the main axis.
+    fn bound_main(&self, flex: &Flex, item: &Item, size: f32, inner_main: f32) -> f32 {
+        let bounded = if item.has_limits {
+            self.bound_to_limits(item.id, flex.main, flex.direction, size, inner_main, flex.inner[0])
+        } else {
+            size
+        };
+        bounded.max(item.main_insets)
     }
 
-    fn freeze_limited_children(&mut self, flex: &Flex, line: &mut Line, inner_main: f32) {
+    fn freeze_limited_items(&self, flex: &Flex, line: &mut Line, inner_main: f32) {
         let mut frozen_space = 0.0;
-        for index in line.children.clone() {
-            let child = self.child(flex.id, index);
-            if !self.is_in_flow(child) {
-                continue;
-            }
-            let basis = self.bounded_basis(flex, child);
-            let bound = |size: f32| {
-                self.bound_axis(child, flex.main, flex.direction, size, inner_main, flex.inner[0])
-            };
+        for item in &self.items[line.items.clone()] {
+            let basis = item.bounded_basis;
             let is_limited = |size: f32, bounded: f32| !size.is_nan() && !bounded.is_nan() && size != bounded;
             if line.free_space < 0.0 {
-                let factor = -self.flex_shrink(child) * basis;
+                let factor = -item.shrink * basis;
                 if !factor.is_nan() && factor != 0.0 {
                     let size = basis + line.free_space / line.shrink_factors * factor;
-                    let bounded = bound(size);
+                    let bounded = self.bound_main(flex, item, size, inner_main);
                     if is_limited(size, bounded) {
                         frozen_space += bounded - basis;
-                        line.shrink_factors -=
-                            -self.flex_shrink(child) * self.tree.layout(child).computed_flex_basis;
+                        line.shrink_factors -= -item.shrink * item.basis;
                     }
                 }
             } else if line.free_space > 0.0 {
-                let factor = self.flex_grow(child);
+                let factor = item.grow;
                 if !factor.is_nan() && factor != 0.0 {
                     let size = basis + line.free_space / line.grow_factors * factor;
-                    let bounded = bound(size);
+                    let bounded = self.bound_main(flex, item, size, inner_main);
                     if is_limited(size, bounded) {
                         frozen_space += bounded - basis;
                         line.grow_factors -= factor;
@@ -574,64 +607,49 @@ impl Engine<'_, '_> {
         line.free_space -= frozen_space;
     }
 
-    /// Returns how much free space the children took up.
-    fn size_children(&mut self, flex: &Flex, line: &Line, inner_main: f32) -> f32 {
+    /// Returns how much free space the items took up.
+    fn size_items(&mut self, flex: &Flex, line: &Line, inner_main: f32) -> f32 {
         let mut distributed = 0.0;
-        for index in line.children.clone() {
-            let child = self.child(flex.id, index);
-            if !self.is_in_flow(child) {
-                continue;
-            }
-            let basis = self.bounded_basis(flex, child);
+        for index in line.items.clone() {
+            let item = self.items[index];
+            let basis = item.bounded_basis;
             let mut main_size = basis;
-            let bound = |size: f32| {
-                self.bound_axis(child, flex.main, flex.direction, size, inner_main, flex.inner[0])
-            };
             if line.free_space < 0.0 {
-                let factor = -self.flex_shrink(child) * basis;
+                let factor = -item.shrink * basis;
                 if factor != 0.0 {
-                    main_size = bound(if line.shrink_factors == 0.0 {
+                    let size = if line.shrink_factors == 0.0 {
                         basis + factor
                     } else {
                         basis + (line.free_space / line.shrink_factors) * factor
-                    });
+                    };
+                    main_size = self.bound_main(flex, &item, size, inner_main);
                 }
             } else if line.free_space > 0.0 {
-                let factor = self.flex_grow(child);
+                let factor = item.grow;
                 if !factor.is_nan() && factor != 0.0 {
-                    main_size = bound(basis + line.free_space / line.grow_factors * factor);
+                    let size = basis + line.free_space / line.grow_factors * factor;
+                    main_size = self.bound_main(flex, &item, size, inner_main);
                 }
             }
             distributed += main_size - basis;
-            self.size_child(flex, child, main_size, inner_main);
+            self.size_child(flex, &item, main_size, inner_main);
         }
         distributed
     }
 
-    /// Stretches across the line, because neither its size nor its margins say otherwise.
-    fn can_stretch(&self, flex: &Flex, child: NodeId) -> bool {
-        let style = &self.tree[child].style;
-        self.child_alignment(flex.id, child) == Align::Stretch
-            && !style.has_auto_margin(flex.cross.flex_start(), flex.direction)
-            && !style.has_auto_margin(flex.cross.flex_end(), flex.direction)
-    }
-
-    fn size_child(&mut self, flex: &Flex, child: NodeId, main_size: f32, inner_main: f32) {
+    fn size_child(&mut self, flex: &Flex, item: &Item, main_size: f32, inner_main: f32) {
+        let &Item { id: child, main_margin, cross_margin, has_cross_size, can_stretch, .. } = item;
         let direction = flex.direction;
         let inner_width = flex.inner[0];
         let inner_cross = flex.inner_cross();
         let node = &self.tree[child];
-        let margin_main = node.style.margin_along(flex.main, inner_width);
-        let margin_cross = node.style.margin_along(flex.cross, inner_width);
         let cross_dimension = flex.cross.dimension();
-        let has_cross_size = self.has_definite_length(child, cross_dimension, inner_cross);
-        let can_stretch = self.can_stretch(flex, child);
 
-        let main_size = main_size + margin_main;
+        let main_size = main_size + main_margin;
         let (cross_size, cross_mode) = if let Some(ratio) = node.style.aspect_ratio {
-            let content = main_size - margin_main;
+            let content = main_size - main_margin;
             let cross = if flex.main.is_row() { content / ratio } else { content * ratio };
-            (cross + margin_cross, SizingMode::StretchFit)
+            (cross + cross_margin, SizingMode::StretchFit)
         } else if !inner_cross.is_nan()
             && !has_cross_size
             && flex.cross_mode == SizingMode::StretchFit
@@ -644,16 +662,15 @@ impl Engine<'_, '_> {
             (inner_cross, mode)
         } else {
             let size = self.resolved_dimension(child, direction, cross_dimension, inner_cross, inner_width)
-                + margin_cross;
-            let is_loose_percentage =
-                matches!(node.processed[cross_dimension as usize], crate::style::Length::Percent(_))
-                    && flex.cross_mode != SizingMode::StretchFit;
+                + cross_margin;
+            let is_loose_percentage = matches!(node.size(cross_dimension), Length::Percent(_))
+                && flex.cross_mode != SizingMode::StretchFit;
             let is_exact = !size.is_nan() && !is_loose_percentage;
             (size, if is_exact { SizingMode::StretchFit } else { SizingMode::MaxContent })
         };
 
         let (main_mode, main_size) = self.limit_to_max(
-            child,
+            item,
             direction,
             flex.main,
             [inner_main, inner_width],
@@ -661,7 +678,7 @@ impl Engine<'_, '_> {
             main_size,
         );
         let (cross_mode, cross_size) = self.limit_to_max(
-            child,
+            item,
             direction,
             flex.cross,
             [inner_cross, inner_width],
@@ -701,7 +718,7 @@ impl Engine<'_, '_> {
             };
         }
 
-        let count = line.count as f32;
+        let count = line.items.len() as f32;
         // Overflowing content starts at the edge instead of spreading beyond it.
         let justify = match style.justify_content {
             justify if line.free_space >= 0.0 => justify,
@@ -715,7 +732,7 @@ impl Engine<'_, '_> {
                 Justify::Center => before = line.free_space / 2.0,
                 Justify::FlexEnd => before = line.free_space,
                 Justify::SpaceBetween => {
-                    if line.count > 1 {
+                    if line.items.len() > 1 {
                         between += line.free_space / (count - 1.0);
                     }
                 }
@@ -734,14 +751,10 @@ impl Engine<'_, '_> {
         line.cross_size = 0.0;
         let auto_margin =
             if line.free_space > 0.0 { line.free_space / line.auto_margins as f32 } else { 0.0 };
-        let is_baseline = self.uses_baseline(id);
         let (mut max_ascent, mut max_descent) = (0.0_f32, 0.0_f32);
-        for index in line.children.clone() {
-            let child = self.child(id, index);
-            if !self.is_in_flow(child) {
-                continue;
-            }
-            let node = &mut self.tree[child];
+        for index in line.items.clone() {
+            let item = self.items[index];
+            let node = &mut self.tree[item.id];
             if node.style.has_auto_margin(main.flex_start(), direction) {
                 line.main_size += auto_margin;
             }
@@ -749,7 +762,7 @@ impl Engine<'_, '_> {
                 let position = node.layout.position(main.flex_start()) + line.main_size;
                 node.layout.set_position(main.flex_start(), position);
             }
-            if line.last != Some(child) {
+            if index + 1 != line.items.end {
                 line.main_size += between;
             }
             if node.style.has_auto_margin(main.flex_end(), direction) {
@@ -758,22 +771,23 @@ impl Engine<'_, '_> {
 
             if flex.can_skip_flexing() {
                 // The children weren't measured, but the flex basis is known.
-                line.main_size +=
-                    node.style.margin_along(main, inner_width) + node.layout.computed_flex_basis;
+                line.main_size += item.main_margin + item.basis;
                 line.cross_size = flex.inner_cross();
                 continue;
             }
-            line.main_size += self.outer_size(child, main, inner_width);
-            if is_baseline {
-                let (ascent, descent) = self.ascent_and_descent(child, direction, inner_width);
+            let measured = node.layout.measured;
+            line.main_size += measured[main.dimension() as usize] + item.main_margin;
+            if flex.uses_baseline {
+                let (ascent, descent) = self.ascent_and_descent(item.id, direction, inner_width);
                 max_ascent = max_ascent.max(ascent);
                 max_descent = max_descent.max(descent);
             } else {
-                line.cross_size = line.cross_size.max(self.outer_size(child, cross, inner_width));
+                let outer = measured[cross.dimension() as usize] + item.cross_margin;
+                line.cross_size = line.cross_size.max(outer);
             }
         }
         line.main_size += trailing;
-        if is_baseline {
+        if flex.uses_baseline {
             line.cross_size = max_ascent + max_descent;
         }
     }
@@ -792,27 +806,26 @@ impl Engine<'_, '_> {
         &mut self,
         flex: &Flex,
         line: &Line,
-        child: NodeId,
+        item: &Item,
         inner_main: f32,
         container_cross: f32,
     ) -> f32 {
         let Flex { direction, cross, .. } = *flex;
-        let inner_width = flex.inner[0];
-        if self.can_stretch(flex, child) {
-            if !self.has_definite_length(child, cross.dimension(), flex.inner_cross()) {
-                self.stretch_child(flex, line, child, inner_main);
+        if item.can_stretch {
+            if !item.has_cross_size {
+                self.stretch_child(flex, line, item, inner_main);
             }
             return 0.0;
         }
 
-        let remaining = container_cross - self.outer_size(child, cross, inner_width);
-        let style = &self.tree[child].style;
-        let is_auto = |edge| style.has_auto_margin(edge, direction);
+        let node = &self.tree[item.id];
+        let remaining = container_cross - (node.layout.measured(cross.dimension()) + item.cross_margin);
+        let is_auto = |edge| node.style.has_auto_margin(edge, direction);
         match (is_auto(cross.flex_start()), is_auto(cross.flex_end())) {
             (true, true) => (remaining / 2.0).max(0.0),
             (false, true) => 0.0,
             (true, false) => remaining.max(0.0),
-            (false, false) => match self.child_alignment(flex.id, child) {
+            (false, false) => match item.align {
                 Align::FlexStart => 0.0,
                 Align::Center => remaining / 2.0,
                 // Baseline alignment positions its children when aligning the lines.
@@ -821,25 +834,25 @@ impl Engine<'_, '_> {
         }
     }
 
-    fn stretch_child(&mut self, flex: &Flex, line: &Line, child: NodeId, inner_main: f32) {
+    fn stretch_child(&mut self, flex: &Flex, line: &Line, item: &Item, inner_main: f32) {
+        let child = item.id;
         let Flex { direction, main, cross, .. } = *flex;
         let inner_width = flex.inner[0];
         let node = &self.tree[child];
         let main_size = node.layout.measured(main.dimension());
         let cross_size = match node.style.aspect_ratio {
             Some(ratio) => {
-                node.style.margin_along(cross, inner_width)
-                    + if main.is_row() { main_size / ratio } else { main_size * ratio }
+                item.cross_margin + if main.is_row() { main_size / ratio } else { main_size * ratio }
             }
             None => line.cross_size,
         };
-        let main_size = main_size + node.style.margin_along(main, inner_width);
+        let main_size = main_size + item.main_margin;
 
         let exact = SizingMode::StretchFit;
         let (_, main_size) =
-            self.limit_to_max(child, direction, main, [inner_main, inner_width], exact, main_size);
+            self.limit_to_max(item, direction, main, [inner_main, inner_width], exact, main_size);
         let (_, cross_size) =
-            self.limit_to_max(child, direction, cross, [flex.inner_cross(), inner_width], exact, cross_size);
+            self.limit_to_max(item, direction, cross, [flex.inner_cross(), inner_width], exact, cross_size);
 
         let grows_across = !flex.wraps || self.tree[flex.id].style.align_content == Align::Stretch;
         let mode = |size: f32, is_exact: bool| {
@@ -853,8 +866,16 @@ impl Engine<'_, '_> {
         self.layout_node(child, constraints, direction, true, flex.depth);
     }
 
-    /// Distribute the space around lines and align children within the final line sizes.
-    fn align_lines(&mut self, flex: &Flex, line_count: usize, leading: f32, free_space: f32, cross_gap: f32) {
+    /// Distribute the space around lines and align items within the final line sizes.
+    fn align_lines(
+        &mut self,
+        flex: &Flex,
+        items: Range<usize>,
+        line_count: u32,
+        leading: f32,
+        free_space: f32,
+        cross_gap: f32,
+    ) {
         let Flex { id, cross, .. } = *flex;
         let count = line_count as f32;
         let align = match self.tree[id].style.align_content {
@@ -886,26 +907,21 @@ impl Engine<'_, '_> {
         }
 
         let inner_width = flex.inner[0];
-        let child_count = self.child_count(id);
-        let mut start = 0;
+        let mut start = items.start;
         for line_index in 0..line_count {
             let mut end = start;
             let (mut height, mut max_ascent, mut max_descent) = (0.0_f32, 0.0_f32, 0.0_f32);
-            while end < child_count {
-                let child = self.child(id, end);
-                if self.is_in_flow(child) {
-                    if self.tree[child].line_index != line_index {
-                        break;
-                    }
-                    if self.tree.layout(child).measured(cross.dimension()) >= 0.0 {
-                        height = height.max(self.outer_size(child, cross, inner_width));
-                    }
-                    if self.child_alignment(id, child) == Align::Baseline {
-                        let (ascent, descent) = self.ascent_and_descent(child, flex.direction, inner_width);
-                        max_ascent = max_ascent.max(ascent);
-                        max_descent = max_descent.max(descent);
-                        height = height.max(max_ascent + max_descent);
-                    }
+            while end < items.end && self.items[end].line == line_index {
+                let item = self.items[end];
+                let measured = self.tree.layout(item.id).measured(cross.dimension());
+                if measured >= 0.0 {
+                    height = height.max(measured + item.cross_margin);
+                }
+                if item.align == Align::Baseline {
+                    let (ascent, descent) = self.ascent_and_descent(item.id, flex.direction, inner_width);
+                    max_ascent = max_ascent.max(ascent);
+                    max_descent = max_descent.max(descent);
+                    height = height.max(max_ascent + max_descent);
                 }
                 end += 1;
             }
@@ -913,10 +929,8 @@ impl Engine<'_, '_> {
             height += extra;
 
             for index in start..end {
-                let child = self.child(id, index);
-                if self.is_in_flow(child) {
-                    self.align_in_line(flex, child, position, height, between, max_ascent);
-                }
+                let item = self.items[index];
+                self.align_in_line(flex, &item, position, height, between, max_ascent);
             }
             position = position + between + height;
             start = end;
@@ -926,16 +940,16 @@ impl Engine<'_, '_> {
     fn align_in_line(
         &mut self,
         flex: &Flex,
-        child: NodeId,
+        item: &Item,
         line_position: f32,
         line_height: f32,
         between: f32,
         max_ascent: f32,
     ) {
-        let Flex { id, direction, main, cross, .. } = *flex;
+        let Flex { direction, main, cross, .. } = *flex;
+        let &Item { id: child, align, .. } = item;
         let inner_width = flex.inner[0];
         let (start, end) = (cross.flex_start(), cross.flex_end());
-        let align = self.child_alignment(id, child);
         let baseline = if align == Align::Baseline { self.baseline(child) } else { 0.0 };
         let node = &self.tree[child];
         let size = node.layout.measured(cross.dimension());
@@ -957,15 +971,13 @@ impl Engine<'_, '_> {
         self.tree[child].layout.set_position(edge, position);
 
         // Children were only stretched to the container so far, not to their line.
-        if align == Align::Stretch && !self.has_definite_length(child, cross.dimension(), flex.inner_cross())
-        {
-            let node = &self.tree[child];
-            let measured = node.layout.measured;
+        if align == Align::Stretch && !item.has_cross_size {
+            let measured = self.tree.layout(child).measured;
             let line_size = between + line_height;
             let available = if main.is_row() {
-                [measured[0] + node.style.margin_along(main, inner_width), line_size]
+                [measured[0] + item.main_margin, line_size]
             } else {
-                [line_size, measured[1] + node.style.margin_along(cross, inner_width)]
+                [line_size, measured[1] + item.cross_margin]
             };
             if !(inexact_eq(available[0], measured[0]) && inexact_eq(available[1], measured[1])) {
                 let constraints =
@@ -976,11 +988,10 @@ impl Engine<'_, '_> {
     }
 
     /// Reverse wrapped lines, set trailing positions and lay out absolute children.
-    fn finish_positions(&mut self, flex: &Flex) {
+    fn finish_positions(&mut self, flex: &Flex, items: Range<usize>) {
         let Flex { id, main, cross, .. } = *flex;
-        let child_count = self.child_count(id);
         if self.tree[id].style.flex_wrap == Wrap::WrapReverse {
-            for index in 0..child_count {
+            for index in 0..self.child_count(id) {
                 let child = self.child(id, index);
                 if !self.tree[child].style.is_absolute() {
                     // Yoga subtracts in another order here than elsewhere, which matters without rounding.
@@ -995,11 +1006,8 @@ impl Engine<'_, '_> {
 
         for axis in [main, cross] {
             if axis.is_reverse() {
-                for index in 0..child_count {
-                    let child = self.child(id, index);
-                    if self.is_in_flow(child) {
-                        self.set_trailing_position(id, child, axis);
-                    }
+                for index in items.clone() {
+                    self.set_trailing_position(id, self.items[index].id, axis);
                 }
             }
         }
@@ -1008,7 +1016,7 @@ impl Engine<'_, '_> {
         let node = &self.tree[id];
         let forms_block =
             node.style.position_type != PositionType::Static || node.always_forms_containing_block;
-        if forms_block || flex.depth == 1 {
+        if flex.has_other_positions && (forms_block || flex.depth == 1) {
             let width_mode = if main.is_row() { flex.main_mode } else { flex.cross_mode };
             let block = ContainingBlock { node: id, width_mode, inner: flex.inner };
             self.layout_absolute_descendants(block, id, flex.direction, flex.depth, 0.0, 0.0);

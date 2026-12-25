@@ -12,32 +12,40 @@ impl CachedMeasurement {
             && inexact_eq(self.available[0], available[0])
             && inexact_eq(self.available[1], available[1])
     }
+}
 
-    /// The answer to an earlier question also answers this one.
-    pub fn answers(
-        &self,
-        available: [f32; 2],
-        modes: [SizingMode; 2],
-        margins: [f32; 2],
-        scale: f32,
-    ) -> bool {
-        if self.computed.iter().any(|size| *size < 0.0) {
-            return false;
-        }
-        (0..2).all(|axis| self.answers_axis(axis, available[axis], modes[axis], margins[axis], scale))
+/// What a measured node is asked for.
+pub struct Question {
+    available: [f32; 2],
+    rounded: [f32; 2],
+    modes: [SizingMode; 2],
+    /// The available size without the margins.
+    size: [f32; 2],
+    scale: f32,
+}
+
+impl Question {
+    pub fn new(available: [f32; 2], modes: [SizingMode; 2], margins: [f32; 2], scale: f32) -> Self {
+        let size = [available[0] - margins[0], available[1] - margins[1]];
+        Self { available, rounded: available.map(|value| round(value, scale)), modes, size, scale }
     }
 
-    fn answers_axis(&self, axis: usize, available: f32, mode: SizingMode, margin: f32, scale: f32) -> bool {
+    /// The answer to an earlier question also answers this one.
+    pub fn is_answered_by(&self, cached: &CachedMeasurement) -> bool {
+        !cached.computed.iter().any(|size| *size < 0.0)
+            && (0..2).all(|axis| self.is_axis_answered_by(axis, cached))
+    }
+
+    fn is_axis_answered_by(&self, axis: usize, cached: &CachedMeasurement) -> bool {
         let (last_available, last_mode, computed) =
-            (self.available[axis], self.modes[axis], self.computed[axis]);
-        let round = |value: f32| {
-            if scale == 0.0 { value } else { round_to_grid(f64::from(value), f64::from(scale), false, false) }
-        };
-        if last_mode == mode && inexact_eq(round(last_available), round(available)) {
+            (cached.available[axis], cached.modes[axis], cached.computed[axis]);
+        let (mode, size) = (self.modes[axis], self.size[axis]);
+        if last_mode == mode
+            && (last_available == self.available[axis]
+                || inexact_eq(round(last_available, self.scale), self.rounded[axis]))
+        {
             return true;
         }
-
-        let size = available - margin;
         match (mode, last_mode) {
             (SizingMode::StretchFit, _) => inexact_eq(size, computed),
             // The unconstrained size still fits.
@@ -51,4 +59,8 @@ impl CachedMeasurement {
             _ => false,
         }
     }
+}
+
+fn round(value: f32, scale: f32) -> f32 {
+    if scale == 0.0 { value } else { round_to_grid(f64::from(value), f64::from(scale), false, false) }
 }

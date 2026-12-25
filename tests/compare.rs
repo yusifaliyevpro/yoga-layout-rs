@@ -1,7 +1,8 @@
 //! Compares layouts with the ones Yoga 3.2.1 computed for the same trees.
 //!
 //! `yoga-tests.jsonl` holds Yoga's own generated tests and `random.jsonl` random trees that are
-//! edited and laid out several times. Set `YOGA_LAYOUT_CASES` to check another file.
+//! edited and laid out several times. `special.jsonl` holds trees that found mistakes before. Set
+//! `YOGA_LAYOUT_CASES` to check another file.
 
 use std::collections::HashMap;
 
@@ -339,6 +340,11 @@ fn check(path: &str) {
 #[test]
 fn passes_yogas_own_tests() {
     check(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/yoga-tests.jsonl"));
+}
+
+#[test]
+fn matches_yoga_on_special_trees() {
+    check(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/special.jsonl"));
 }
 
 #[test]
