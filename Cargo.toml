@@ -24,7 +24,7 @@ missing_docs = "warn"
 all = { level = "warn", priority = -1 }
 
 [dev-dependencies]
-serde_json = "1.0.157"
+serde_json = "1.0.158"
 
 # Optimized but quick to build, for large comparison runs.
 [profile.compare]
